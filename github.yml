@@ -1,0 +1,24 @@
+name: CI-CD mini-api
+on:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest            # runner hébergé par GitHub
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mini-api:${{ github.sha }} .
+      - run: docker run --rm mini-api:${{ github.sha }} python -m pytest
+
+  deploy:
+    needs: ci                         # attend la réussite de ci
+    runs-on: self-hosted              # runner installé sur ta VM
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mini-api:${{ github.sha }} .
+      - run: |
+          docker rm -f mini-api || true
+          docker run -d --name mini-api -p 8082:5000 --restart unless-stopped mini-api:${{ github.sha }}
+          sleep 3
+          curl -f http://localhost:8082/health
